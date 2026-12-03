@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Check-in Missa - Catequese</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; margin: 0; padding: 16px; display: flex; justify-content: center; }
+    .card { background: #fff; max-width: 440px; width: 100%; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); overflow: hidden; }
+    .header { background: #1e3a8a; color: #fff; text-align: center; padding: 18px; }
+    .header img { max-width: 100%; border-radius: 8px; margin-bottom: 10px; }
+    .header h1 { margin: 0; font-size: 1.25rem; }
+    .body { padding: 20px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; color: #333; font-size: 0.9rem; }
+    input, select { width: 100%; padding: 12px; margin-bottom: 16px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; box-sizing: border-box; }
+    .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    button { padding: 14px; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; color: #fff; transition: opacity 0.2s; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-in { background: #16a34a; }
+    .btn-out { background: #2563eb; }
+    .status { margin-top: 16px; padding: 12px; border-radius: 8px; font-size: 0.9rem; display: none; text-align: center; }
+    .status.info { display: block; background: #e0f2fe; color: #0369a1; }
+    .status.ok { display: block; background: #dcfce7; color: #15803d; }
+    .status.erro { display: block; background: #fee2e2; color: #b91c1c; }
+    .admin-toggle { text-align: center; margin-top: 18px; font-size: 0.8rem; color: #64748b; cursor: pointer; text-decoration: underline; }
+    #adminBox { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #cbd5e1; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <div class="header">
+    <img src="https://raw.githubusercontent.com/pnscpastoraldacatequese-commits/RegistroDePresenca2026/main/CABEÇALHO.jpeg" alt="Cabeçalho Catequese" onerror="this.style.display='none'">
+    <h1>Presença na Missa</h1>
+  </div>
+
+  <div class="body">
+    <label for="nome">Nome Completo do Catequizando</label>
+    <input type="text" id="nome" placeholder="Digite o nome completo" required>
+
+    <label for="turma">Turma / Etapa</label>
+    <select id="turma">
+      <option value="">Selecione a turma...</option>
+      <option value="1ª Etapa">1ª Etapa</option>
+      <option value="2ª Etapa">2ª Etapa</option>
+      <option value="3ª Etapa">3ª Etapa</option>
+      <option value="4ª Etapa">4ª Etapa</option>
+      <option value="5ª Etapa">5ª Etapa</option>
+      <option value="Preparação Próxima">Preparação Próxima</option>
+      <option value="1ª Específica">1ª Específica</option>
+      <option value="2ª Específica">2ª Específica</option>
+      <option value="3ª Específica">3ª Específica</option>
+    </select>
+
+    <div class="btn-group">
+      <button type="button" class="btn-in" onclick="iniciarRegistro('CHECK-IN (Entrada)')">Check-in</button>
+      <button type="button" class="btn-out" onclick="iniciarRegistro('CHECK-OUT (Saída)')">Check-out</button>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <div class="admin-toggle" onclick="toggleAdmin()">Catequizando sem celular? (Apoio/Catequista)</div>
+    <div id="adminBox">
+      <label for="senhaApoio">Senha da Coordenação</label>
+      <input type="password" id="senhaApoio" placeholder="Digite a senha de apoio">
+    </div>
+  </div>
+</div>
+
+<script>
+  // ================= CONFIGURAÇÕES =================
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwe6S9ywK7gJZMWYLVEG51o8I0gKyTJWRXII_EZQ1jgtluEJ8LZYkpaUbomMkbysRRe/exec";
+  const IGREJA_LAT = -25.3964;
+  const IGREJA_LNG = -49.3484;
+  const RAIO_MAXIMO_METROS = 120;
+  const SENHA_APOIO = "pnsc2026";
+  // =================================================
+
+  function toggleAdmin() {
+    const box = document.getElementById("adminBox");
+    box.style.display = box.style.display === "block" ? "none" : "block";
+  }
+
+  function mostrarStatus(msg, classe) {
+    const el = document.getElementById("status");
+    el.textContent = msg;
+    el.className = "status " + classe;
+  }
+
+  function travarBotoes(travar) {
+    document.querySelectorAll("button").forEach(b => b.disabled = travar);
+  }
+
+  function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
+    const R = 6371e3;
+    const rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad;
+    const dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
+              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function iniciarRegistro(tipo) {
+    const nome = document.getElementById("nome").value.trim();
+    const turma = document.getElementById("turma").value;
+    const senhaDigitada = document.getElementById("senhaApoio").value.trim();
+
+    if (!nome || !turma) {
+      mostrarStatus("Preencha o nome completo e selecione a turma.", "erro");
+      return;
+    }
+
+    travarBotoes(true);
+
+    if (senhaDigitada === SENHA_APOIO) {
+      enviarParaPlanilha({
+        tipo: tipo,
+        nome: nome,
+        turma: turma,
+        statusGps: "Registro via Apoio",
+        distancia: 0,
+        observacao: "Lançado pelo catequista"
+      });
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      mostrarStatus("Seu navegador não suporta geolocalização.", "erro");
+      travarBotoes(false);
+      return;
+    }
+
+    mostrarStatus("Obtendo localização GPS... Aguarde.", "info");
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const dist = calcularDistanciaMetros(
+          pos.coords.latitude,
+          pos.coords.longitude,
+          IGREJA_LAT,
+          IGREJA_LNG
+        );
+
+        if (dist <= RAIO_MAXIMO_METROS) {
+          enviarParaPlanilha({
+            tipo: tipo,
+            nome: nome,
+            turma: turma,
+            statusGps: "Validado no local",
+            distancia: dist,
+            observacao: ""
+          });
+        } else {
+          mostrarStatus(`Fora do perímetro da igreja (${dist}m de distância). Aproxime-se para registrar.`, "erro");
+          travarBotoes(false);
+        }
+      },
+      (err) => {
+        mostrarStatus("Não foi possível obter o GPS. Ative a localização do celular e permita o acesso no navegador.", "erro");
+        travarBotoes(false);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  }
+
+  function enviarParaPlanilha(payload) {
+    mostrarStatus("Salvando registro...", "info");
+
+    fetch(SCRIPT_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+    .then(() => {
+      mostrarStatus(`${payload.tipo} registrado com sucesso para ${payload.nome}!`, "ok");
+      document.getElementById("nome").value = "";
+      document.getElementById("senhaApoio").value = "";
+      travarBotoes(false);
+    })
+    .catch(() => {
+      mostrarStatus("Erro de conexão ao salvar. Tente novamente.", "erro");
+      travarBotoes(false);
+    });
+  }
+</script>
+</body>
+</html>

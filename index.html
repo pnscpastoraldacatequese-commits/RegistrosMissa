@@ -22,6 +22,7 @@
     .status.info { display: block; background: #e0f2fe; color: #0369a1; }
     .status.ok { display: block; background: #dcfce7; color: #15803d; }
     .status.erro { display: block; background: #fee2e2; color: #b91c1c; }
+    .carregando-lista { font-size: 0.8rem; color: #64748b; margin-top: -12px; margin-bottom: 14px; }
   </style>
 </head>
 <body>
@@ -34,7 +35,9 @@
 
   <div class="body">
     <label for="nome">Nome Completo do Catequizando</label>
-    <input type="text" id="nome" placeholder="Digite o nome completo" required>
+    <input type="text" id="nome" list="listaCatequizandos" placeholder="Comece a digitar o nome..." autocomplete="off" required>
+    <datalist id="listaCatequizandos"></datalist>
+    <div id="infoLista" class="carregando-lista">Carregando lista de catequizandos...</div>
 
     <label for="turma">Turma / Etapa</label>
     <select id="turma">
@@ -66,6 +69,37 @@
   const IGREJA_LNG = -49.3484;
   const RAIO_MAXIMO_METROS = 120;
   // =================================================
+
+  let mapaCadastro = {};
+
+  // Carrega nomes e etapas da aba Cadastro ao abrir a página
+  window.addEventListener("DOMContentLoaded", () => {
+    const infoLista = document.getElementById("infoLista");
+    const datalist = document.getElementById("listaCatequizandos");
+
+    fetch(SCRIPT_URL)
+      .then(res => res.json())
+      .then(dados => {
+        dados.forEach(item => {
+          mapaCadastro[item.nome.toLowerCase()] = item.turma;
+          const option = document.createElement("option");
+          option.value = item.nome;
+          datalist.appendChild(option);
+        });
+        infoLista.textContent = `${dados.length} catequizandos carregados. Selecione o nome na lista.`;
+      })
+      .catch(() => {
+        infoLista.textContent = "Digite o nome completo e selecione a etapa abaixo.";
+      });
+  });
+
+  // Preenche a etapa automaticamente quando um nome cadastrado é escolhido
+  document.getElementById("nome").addEventListener("input", function () {
+    const nomeDigitado = this.value.trim().toLowerCase();
+    if (mapaCadastro[nomeDigitado]) {
+      document.getElementById("turma").value = mapaCadastro[nomeDigitado];
+    }
+  });
 
   function mostrarStatus(msg, classe) {
     const el = document.getElementById("status");
@@ -150,6 +184,7 @@
     .then(() => {
       mostrarStatus(`${payload.tipo} registrado com sucesso para ${payload.nome}!`, "ok");
       document.getElementById("nome").value = "";
+      document.getElementById("turma").value = "";
       travarBotoes(false);
     })
     .catch(() => {

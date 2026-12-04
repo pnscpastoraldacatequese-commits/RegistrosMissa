@@ -22,9 +22,6 @@
     .status.info { display: block; background: #e0f2fe; color: #0369a1; }
     .status.ok { display: block; background: #dcfce7; color: #15803d; }
     .status.erro { display: block; background: #fee2e2; color: #b91c1c; }
-    .admin-toggle { text-align: center; margin-top: 18px; font-size: 0.85rem; color: #475569; cursor: pointer; text-decoration: underline; }
-    #adminBox { display: none; margin-top: 12px; padding: 12px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; text-align: center; }
-    .btn-apoio { width: 100%; background: #475569; font-size: 0.9rem; padding: 10px; }
   </style>
 </head>
 <body>
@@ -59,14 +56,6 @@
     </div>
 
     <div id="status" class="status"></div>
-
-    <div class="admin-toggle" onclick="toggleAdmin()">Catequizando sem celular? (Registro pelo Catequista/Apoio)</div>
-    <div id="adminBox">
-      <div class="btn-group" style="margin-top: 0;">
-        <button type="button" class="btn-apoio" onclick="registrarSemCelular('CHECK-IN (Entrada)')">Check-in (Sem celular)</button>
-        <button type="button" class="btn-apoio" onclick="registrarSemCelular('CHECK-OUT (Saída)')">Check-out (Sem celular)</button>
-      </div>
-    </div>
   </div>
 </div>
 
@@ -77,11 +66,6 @@
   const IGREJA_LNG = -49.3484;
   const RAIO_MAXIMO_METROS = 120;
   // =================================================
-
-  function toggleAdmin() {
-    const box = document.getElementById("adminBox");
-    box.style.display = box.style.display === "block" ? "none" : "block";
-  }
 
   function mostrarStatus(msg, classe) {
     const el = document.getElementById("status");
@@ -104,35 +88,14 @@
     return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   }
 
-  function validarCampos() {
+  function iniciarRegistro(tipo) {
     const nome = document.getElementById("nome").value.trim();
     const turma = document.getElementById("turma").value;
 
     if (!nome || !turma) {
       mostrarStatus("Preencha o nome completo e selecione a turma.", "erro");
-      return null;
+      return;
     }
-    return { nome, turma };
-  }
-
-  function registrarSemCelular(tipo) {
-    const dados = validarCampos();
-    if (!dados) return;
-
-    travarBotoes(true);
-    enviarParaPlanilha({
-      tipo: tipo,
-      nome: dados.nome,
-      turma: dados.turma,
-      statusGps: "Registro via Apoio",
-      distancia: 0,
-      observacao: "Catequizando sem celular"
-    });
-  }
-
-  function iniciarRegistro(tipo) {
-    const dados = validarCampos();
-    if (!dados) return;
 
     travarBotoes(true);
 
@@ -156,8 +119,8 @@
         if (dist <= RAIO_MAXIMO_METROS) {
           enviarParaPlanilha({
             tipo: tipo,
-            nome: dados.nome,
-            turma: dados.turma,
+            nome: nome,
+            turma: turma,
             statusGps: "Validado no local",
             distancia: dist,
             observacao: ""

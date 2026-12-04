@@ -22,8 +22,9 @@
     .status.info { display: block; background: #e0f2fe; color: #0369a1; }
     .status.ok { display: block; background: #dcfce7; color: #15803d; }
     .status.erro { display: block; background: #fee2e2; color: #b91c1c; }
-    .admin-toggle { text-align: center; margin-top: 18px; font-size: 0.8rem; color: #64748b; cursor: pointer; text-decoration: underline; }
-    #adminBox { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #cbd5e1; }
+    .admin-toggle { text-align: center; margin-top: 18px; font-size: 0.85rem; color: #475569; cursor: pointer; text-decoration: underline; }
+    #adminBox { display: none; margin-top: 12px; padding: 12px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; text-align: center; }
+    .btn-apoio { width: 100%; background: #475569; font-size: 0.9rem; padding: 10px; }
   </style>
 </head>
 <body>
@@ -59,10 +60,12 @@
 
     <div id="status" class="status"></div>
 
-    <div class="admin-toggle" onclick="toggleAdmin()">Catequizando sem celular? (Apoio/Catequista)</div>
+    <div class="admin-toggle" onclick="toggleAdmin()">Catequizando sem celular? (Registro pelo Catequista/Apoio)</div>
     <div id="adminBox">
-      <label for="senhaApoio">Senha da Coordenação</label>
-      <input type="password" id="senhaApoio" placeholder="Digite a senha de apoio">
+      <div class="btn-group" style="margin-top: 0;">
+        <button type="button" class="btn-apoio" onclick="registrarSemCelular('CHECK-IN (Entrada)')">Check-in (Sem celular)</button>
+        <button type="button" class="btn-apoio" onclick="registrarSemCelular('CHECK-OUT (Saída)')">Check-out (Sem celular)</button>
+      </div>
     </div>
   </div>
 </div>
@@ -73,7 +76,6 @@
   const IGREJA_LAT = -25.3964;
   const IGREJA_LNG = -49.3484;
   const RAIO_MAXIMO_METROS = 120;
-  const SENHA_APOIO = "pnsc2026";
   // =================================================
 
   function toggleAdmin() {
@@ -102,29 +104,37 @@
     return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   }
 
-  function iniciarRegistro(tipo) {
+  function validarCampos() {
     const nome = document.getElementById("nome").value.trim();
     const turma = document.getElementById("turma").value;
-    const senhaDigitada = document.getElementById("senhaApoio").value.trim();
 
     if (!nome || !turma) {
       mostrarStatus("Preencha o nome completo e selecione a turma.", "erro");
-      return;
+      return null;
     }
+    return { nome, turma };
+  }
+
+  function registrarSemCelular(tipo) {
+    const dados = validarCampos();
+    if (!dados) return;
 
     travarBotoes(true);
+    enviarParaPlanilha({
+      tipo: tipo,
+      nome: dados.nome,
+      turma: dados.turma,
+      statusGps: "Registro via Apoio",
+      distancia: 0,
+      observacao: "Catequizando sem celular"
+    });
+  }
 
-    if (senhaDigitada === SENHA_APOIO) {
-      enviarParaPlanilha({
-        tipo: tipo,
-        nome: nome,
-        turma: turma,
-        statusGps: "Registro via Apoio",
-        distancia: 0,
-        observacao: "Lançado pelo catequista"
-      });
-      return;
-    }
+  function iniciarRegistro(tipo) {
+    const dados = validarCampos();
+    if (!dados) return;
+
+    travarBotoes(true);
 
     if (!navigator.geolocation) {
       mostrarStatus("Seu navegador não suporta geolocalização.", "erro");
@@ -146,8 +156,8 @@
         if (dist <= RAIO_MAXIMO_METROS) {
           enviarParaPlanilha({
             tipo: tipo,
-            nome: nome,
-            turma: turma,
+            nome: dados.nome,
+            turma: dados.turma,
             statusGps: "Validado no local",
             distancia: dist,
             observacao: ""
@@ -177,7 +187,6 @@
     .then(() => {
       mostrarStatus(`${payload.tipo} registrado com sucesso para ${payload.nome}!`, "ok");
       document.getElementById("nome").value = "";
-      document.getElementById("senhaApoio").value = "";
       travarBotoes(false);
     })
     .catch(() => {
